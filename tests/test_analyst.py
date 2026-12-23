@@ -25,6 +25,18 @@ def test_validate_citations_strips_hallucinated_ids() -> None:
     assert "[F004]" in cleaned
 
 
+def test_validate_citations_normalizes_comma_separated_brackets() -> None:
+    cleaned, valid, invalid = validate_citations(
+        "Vehicle spotted in [F001, F999].",
+        allowed_frame_ids={"F001"},
+    )
+    assert valid == ["F001"]
+    assert invalid == ["F999"]
+    assert "[F001]" in cleaned
+    assert "[F999]" not in cleaned
+    assert "," not in cleaned
+
+
 def test_summary_fallback_and_force_deterministic() -> None:
     frames, hints = load_mission_file(SAMPLE_PATH)
     tracked_frames, tracks = track_entities(frames, hints_by_frame=hints)

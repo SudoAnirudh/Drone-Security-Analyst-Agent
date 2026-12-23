@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.streamlit/secrets.toml
+*.db
+.venv/
+tests/__pycache__/test_analyst.cpython-315-pytest-9.2.0.pyc
+__pycache__/app.cpython-315.pyc
+src/__pycache__/analyst.cpython-315.pyc
+tests/__pycache__/test_analyst.cpython-315-pytest-9.2.0.pyc

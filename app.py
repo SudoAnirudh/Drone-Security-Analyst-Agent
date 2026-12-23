@@ -160,13 +160,23 @@ kpi4.metric(
     delta_color="inverse",
 )
 
-# --- Executive Summary ---
-summary_resp = generate_summary(
-    alerts=alerts,
-    frames=frames,
-    rollups=rollups,
-    force_deterministic=force_det,
+# --- Executive Summary (cached in session_state to avoid redundant Gemini calls) ---
+summary_cache_key = (
+    st.session_state["source_label"],
+    len(frames),
+    tuple((a.alert_id, a.occurrence_count, a.severity.value) for a in alerts),
+    tuple((r.rollup_key, r.visit_count, r.total_frames) for r in rollups),
+    force_det,
 )
+if st.session_state.get("summary_cache_key") != summary_cache_key:
+    st.session_state["summary_cache_value"] = generate_summary(
+        alerts=alerts,
+        frames=frames,
+        rollups=rollups,
+        force_deterministic=force_det,
+    )
+    st.session_state["summary_cache_key"] = summary_cache_key
+summary_resp = st.session_state["summary_cache_value"]
 with st.container(border=True):
     badge = "GEMINI 2.5 FLASH" if summary_resp.mode == "gemini" else "DETERMINISTIC FALLBACK"
     st.markdown(f"**Executive Summary (1 Sentence)** · `{badge}`")
@@ -332,11 +342,20 @@ with tab_test:
 
     if submitted:
         try:
+            candidate_fid = new_fid.strip()
+            existing_fids = {f.frame_id for f in st.session_state["raw_frames"]}
+            if not candidate_fid:
+                st.error("Frame ID cannot be empty.")
+                st.stop()
+            if candidate_fid in existing_fids:
+                st.error(f"Duplicate Frame ID `{candidate_fid}` already exists in the mission.")
+                st.stop()
+
             parsed_ts = datetime.fromisoformat(new_ts.replace("Z", "+00:00"))
             if parsed_ts.tzinfo is None:
                 parsed_ts = parsed_ts.replace(tzinfo=timezone.utc)
             new_frame = FrameRecord(
-                frame_id=new_fid.strip(),
+                frame_id=candidate_fid,
                 timestamp=parsed_ts,
                 description=new_desc.strip(),
                 telemetry=TelemetryRecord(

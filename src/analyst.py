@@ -14,6 +14,7 @@ from src.schemas import (
 )
 
 _CITATION_RE = re.compile(r"\[(F[A-Za-z0-9_-]+)\]")
+_MULTI_CITATION_RE = re.compile(r"\[(F[A-Za-z0-9_-]+(?:\s*,\s*F[A-Za-z0-9_-]+)+)\]")
 
 
 def get_gemini_api_key() -> str | None:
@@ -31,12 +32,22 @@ def get_gemini_api_key() -> str | None:
     return None
 
 
+def _normalize_citation_brackets(text: str) -> str:
+    """Split comma-separated citation brackets like [F001, F002] into [F001] [F002]."""
+    def _expand(match: re.Match[str]) -> str:
+        ids = [part.strip() for part in match.group(1).split(",") if part.strip()]
+        return " ".join(f"[{fid}]" for fid in ids)
+
+    return _MULTI_CITATION_RE.sub(_expand, text)
+
+
 def validate_citations(
     text: str,
     allowed_frame_ids: set[str],
 ) -> tuple[str, list[str], list[str]]:
     """Extract [F...] citations, keep only allowed IDs, and strip hallucinated tags."""
-    found = _CITATION_RE.findall(text)
+    normalized = _normalize_citation_brackets(text)
+    found = _CITATION_RE.findall(normalized)
     valid: list[str] = []
     invalid: list[str] = []
     for fid in found:
@@ -47,7 +58,7 @@ def validate_citations(
             if fid not in invalid:
                 invalid.append(fid)
 
-    cleaned = text
+    cleaned = normalized
     for bad_id in invalid:
         cleaned = re.sub(rf"\s*\[{re.escape(bad_id)}\]", "", cleaned)
     cleaned = re.sub(r"[ \t]{2,}", " ", cleaned).strip()
@@ -224,7 +235,8 @@ def generate_summary(
     prompt = (
         "You are a concise Drone Security Analyst. Write EXACTLY ONE sentence summarizing the mission's "
         "most important security/safety findings and any repeat-visit entities. Cite supporting frame IDs "
-        "strictly using bracketed tags like [F001] from the provided <frames> only. Do not invent facts or IDs.\n\n"
+        "strictly using separate bracketed tags per citation (e.g. [F001] [F002], never [F001, F002]) "
+        "from the provided <frames> only. Do not invent facts or IDs.\n\n"
         f"{context}"
     )
 
@@ -292,8 +304,9 @@ def answer_question(
     context = _format_context(retrieved, alerts, rollups)
     prompt = (
         "You are a grounded Drone Security Analyst. Answer the user's question concisely using ONLY "
-        "the <frames>, <alerts>, and <repeat_visits> context below. Cite frame IDs strictly as [F001] "
-        "using only IDs present in <frames>. If the context does not contain the answer, say so clearly.\n\n"
+        "the <frames>, <alerts>, and <repeat_visits> context below. Cite frame IDs strictly using separate "
+        "bracketed tags per citation (e.g. [F001] [F002], never [F001, F002]) using only IDs present in <frames>. "
+        "If the context does not contain the answer, say so clearly.\n\n"
         f"{context}\n\nQuestion: {question}"
     )
 
