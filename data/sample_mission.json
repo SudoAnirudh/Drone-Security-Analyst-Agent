@@ -1,0 +1,257 @@
+[
+  {
+    "frame_id": "F001",
+    "timestamp": "2026-12-23T00:01:00Z",
+    "description": "Person in dark hoodie pacing near the closed main gate with a flashlight.",
+    "lat": 18.52041,
+    "lon": 73.85671,
+    "altitude_m": 28.0,
+    "zone": "main_gate",
+    "entities": [
+      {
+        "entity_type": "person",
+        "label": "dark hoodie person",
+        "attributes": ["dark", "hoodie", "flashlight"]
+      }
+    ]
+  },
+  {
+    "frame_id": "F002",
+    "timestamp": "2026-12-23T00:01:15Z",
+    "description": "Person in dark hoodie crouching beside the main gate keypad.",
+    "lat": 18.52042,
+    "lon": 73.85672,
+    "altitude_m": 26.5,
+    "zone": "main_gate",
+    "entities": [
+      {
+        "entity_type": "person",
+        "label": "dark hoodie person",
+        "attributes": ["dark", "hoodie"]
+      }
+    ]
+  },
+  {
+    "frame_id": "F003",
+    "timestamp": "2026-12-23T00:01:35Z",
+    "description": "Same person in dark hoodie inspecting the main gate lock seam.",
+    "lat": 18.52042,
+    "lon": 73.85671,
+    "altitude_m": 25.0,
+    "zone": "main_gate",
+    "entities": [
+      {
+        "entity_type": "person",
+        "label": "dark hoodie person",
+        "attributes": ["dark", "hoodie"]
+      }
+    ]
+  },
+  {
+    "frame_id": "F004",
+    "timestamp": "2026-12-23T00:05:00Z",
+    "description": "Person in dark hoodie still lingering outside the main gate perimeter fence.",
+    "lat": 18.52043,
+    "lon": 73.85673,
+    "altitude_m": 27.0,
+    "zone": "main_gate",
+    "entities": [
+      {
+        "entity_type": "person",
+        "label": "dark hoodie person",
+        "attributes": ["dark", "hoodie"]
+      }
+    ]
+  },
+  {
+    "frame_id": "F005",
+    "timestamp": "2026-12-23T08:14:00Z",
+    "description": "Blue Ford F150 pickup parked briefly along the parking lot lane.",
+    "lat": 18.52080,
+    "lon": 73.85710,
+    "altitude_m": 32.0,
+    "zone": "parking_lot",
+    "entities": [
+      {
+        "entity_type": "vehicle",
+        "label": "Blue Ford F150",
+        "attributes": ["blue", "pickup", "f150"]
+      }
+    ]
+  },
+  {
+    "frame_id": "F006",
+    "timestamp": "2026-12-23T08:14:20Z",
+    "description": "Blue Ford F150 idling near the south exit of the parking lot.",
+    "lat": 18.52082,
+    "lon": 73.85714,
+    "altitude_m": 31.5,
+    "zone": "parking_lot",
+    "entities": [
+      {
+        "entity_type": "vehicle",
+        "label": "Blue Ford F150",
+        "attributes": ["blue", "pickup", "f150"]
+      }
+    ]
+  },
+  {
+    "frame_id": "F007",
+    "timestamp": "2026-12-23T09:10:00Z",
+    "description": "Worker in orange vest walking inside restricted_alpha transformer bay.",
+    "lat": 18.52120,
+    "lon": 73.85750,
+    "altitude_m": 24.0,
+    "zone": "restricted_alpha",
+    "entities": [
+      {
+        "entity_type": "person",
+        "label": "orange vest worker",
+        "attributes": ["orange", "vest"]
+      }
+    ]
+  },
+  {
+    "frame_id": "F008",
+    "timestamp": "2026-12-23T09:10:15Z",
+    "description": "Drone dipped low while tracking worker in restricted_alpha; altitude warning.",
+    "lat": 18.52121,
+    "lon": 73.85752,
+    "altitude_m": 11.2,
+    "zone": "restricted_alpha",
+    "entities": [
+      {
+        "entity_type": "person",
+        "label": "orange vest worker",
+        "attributes": ["orange", "vest"]
+      }
+    ]
+  },
+  {
+    "frame_id": "F009",
+    "timestamp": "2026-12-23T09:10:30Z",
+    "description": "Worker near restricted_alpha fence while drone approaches unsafe floor altitude.",
+    "lat": 18.52122,
+    "lon": 73.85753,
+    "altitude_m": 6.4,
+    "zone": "restricted_alpha",
+    "entities": [
+      {
+        "entity_type": "person",
+        "label": "orange vest worker",
+        "attributes": ["orange", "vest"]
+      }
+    ]
+  },
+  {
+    "frame_id": "F010",
+    "timestamp": "2026-12-23T10:30:00Z",
+    "description": "Scheduled white delivery van unloading cardboard boxes at the loading bay.",
+    "lat": 18.52055,
+    "lon": 73.85690,
+    "altitude_m": 30.0,
+    "zone": "loading_bay",
+    "entities": [
+      {
+        "entity_type": "vehicle",
+        "label": "white delivery van",
+        "attributes": ["white", "delivery", "van"]
+      }
+    ]
+  },
+  {
+    "frame_id": "F011",
+    "timestamp": "2026-12-23T10:30:20Z",
+    "description": "White delivery van departing loading bay along designated service lane.",
+    "lat": 18.52056,
+    "lon": 73.85695,
+    "altitude_m": 30.5,
+    "zone": "loading_bay",
+    "entities": [
+      {
+        "entity_type": "vehicle",
+        "label": "white delivery van",
+        "attributes": ["white", "delivery", "van"]
+      }
+    ]
+  },
+  {
+    "frame_id": "F012",
+    "timestamp": "2026-12-23T11:12:00Z",
+    "description": "Unattended bag resting beside the bench in pedestrian_plaza with no owner nearby.",
+    "lat": 18.52105,
+    "lon": 73.85725,
+    "altitude_m": 22.0,
+    "zone": "pedestrian_plaza",
+    "entities": [
+      {
+        "entity_type": "bag",
+        "label": "unattended bag",
+        "attributes": ["black", "unattended"]
+      }
+    ]
+  },
+  {
+    "frame_id": "F013",
+    "timestamp": "2026-12-23T12:00:00Z",
+    "description": "Blue Ford F150 returned and drove through pedestrian_plaza during lunch hour.",
+    "lat": 18.52108,
+    "lon": 73.85729,
+    "altitude_m": 26.0,
+    "zone": "pedestrian_plaza",
+    "entities": [
+      {
+        "entity_type": "vehicle",
+        "label": "Blue Ford F150",
+        "attributes": ["blue", "pickup", "f150"]
+      }
+    ]
+  },
+  {
+    "frame_id": "F014",
+    "timestamp": "2026-12-23T12:00:18Z",
+    "description": "Blue Ford F150 stopped near pedestrian_plaza fountain.",
+    "lat": 18.52109,
+    "lon": 73.85731,
+    "altitude_m": 25.5,
+    "zone": "pedestrian_plaza",
+    "entities": [
+      {
+        "entity_type": "vehicle",
+        "label": "Blue Ford F150",
+        "attributes": ["blue", "pickup", "f150"]
+      }
+    ]
+  },
+  {
+    "frame_id": "F015",
+    "timestamp": "2026-12-23T14:22:00Z",
+    "description": "Clear view of open courtyard; no anomalous movement detected.",
+    "lat": 18.52095,
+    "lon": 73.85718,
+    "altitude_m": 34.0,
+    "zone": "courtyard",
+    "entities": []
+  },
+  {
+    "frame_id": "F016",
+    "timestamp": "2026-12-23T15:05:00Z",
+    "description": "Individual holding a metal rifle-shaped weapon near the substation north wall.",
+    "lat": 18.52140,
+    "lon": 73.85780,
+    "altitude_m": 27.5,
+    "zone": "substation",
+    "entities": [
+      {
+        "entity_type": "person",
+        "label": "armed individual",
+        "attributes": ["dark"]
+      },
+      {
+        "entity_type": "weapon",
+        "label": "rifle",
+        "attributes": ["metal"]
+      }
+    ]
+  }
+]

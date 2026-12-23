@@ -1,0 +1,4 @@
+pydantic>=2.7.0
+streamlit>=1.36.0
+google-genai>=1.0.0
+pytest>=8.0.0
