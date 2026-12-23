@@ -35,6 +35,14 @@ def _parse_json_or_jsonl(text: str) -> list[dict[str, Any]]:
     return records
 
 
+def _validate_unique_frame_ids(raw_frames: list[RawFrameDescription]) -> None:
+    seen: set[str] = set()
+    for frame in raw_frames:
+        if frame.frame_id in seen:
+            raise ValueError(f"Duplicate frame_id detected: '{frame.frame_id}'")
+        seen.add(frame.frame_id)
+
+
 def load_mission_payload(
     raw_text: str,
     sync_tolerance_s: float = 2.0,
@@ -42,6 +50,7 @@ def load_mission_payload(
     """Load pre-synced JSON/JSONL or wrapper {'frames': [...], 'telemetry': [...]} payload.
 
     Returns (synchronized_frames, hints_by_frame_id).
+    Raises ValueError if duplicate frame_ids are present.
     """
     stripped = raw_text.strip()
     if not stripped:
@@ -54,15 +63,25 @@ def load_mission_payload(
 
     if isinstance(parsed, dict) and "frames" in parsed:
         raw_frames = [RawFrameDescription.model_validate(item) for item in parsed.get("frames", [])]
+        _validate_unique_frame_ids(raw_frames)
         raw_telemetry = [
             TelemetryRecord.model_validate(item) for item in parsed.get("telemetry", [])
         ]
-        hints = {f.frame_id: f.entities for f in raw_frames if f.entities}
+        hints = {
+            f.frame_id: list(f.entities)
+            for f in raw_frames
+            if "entities" in f.model_fields_set
+        }
         return synchronize_streams(raw_frames, raw_telemetry, tolerance_s=sync_tolerance_s), hints
 
     rows = _parse_json_or_jsonl(stripped)
     raw_frames = [RawFrameDescription.model_validate(row) for row in rows]
-    hints = {f.frame_id: f.entities for f in raw_frames if f.entities}
+    _validate_unique_frame_ids(raw_frames)
+    hints = {
+        f.frame_id: list(f.entities)
+        for f in raw_frames
+        if "entities" in f.model_fields_set
+    }
     return synchronize_streams(raw_frames, [], tolerance_s=sync_tolerance_s), hints
 
 

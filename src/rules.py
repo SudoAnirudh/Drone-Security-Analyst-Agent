@@ -11,7 +11,12 @@ from src.schemas import (
     RuleId,
     SEVERITY_RANK,
     Severity,
+    normalize_zone,
 )
+
+# Entity types that represent actors capable of restricted-zone intrusion (RULE_1).
+# Passive objects (weapon, bag) are reported through RULE_3_HIGH_RISK_OBJECT.
+_ACTOR_ENTITY_TYPES = {"person", "vehicle"}
 
 
 def _higher_severity(a: Severity, b: Severity) -> Severity:
@@ -56,18 +61,21 @@ class _AlertAccumulator:
         timestamp: datetime,
         frame_id: str,
         evidence: dict[str, float | int | str] | None = None,
+        extra_frame_ids: list[str] | None = None,
     ) -> None:
         key = (rule_id, entity_key, zone)
         existing = self._last_by_key.get(key)
         ev = evidence or {}
+        incoming_frames = list(dict.fromkeys([*(extra_frame_ids or []), frame_id]))
 
         if existing is not None:
             gap_s = (timestamp - existing.last_seen).total_seconds()
             if gap_s <= self.cooldown_s:
                 existing.last_seen = max(existing.last_seen, timestamp)
                 existing.occurrence_count += 1
-                if frame_id not in existing.frame_ids:
-                    existing.frame_ids.append(frame_id)
+                for fid in incoming_frames:
+                    if fid not in existing.frame_ids:
+                        existing.frame_ids.append(fid)
                 existing.severity = _higher_severity(existing.severity, severity)
                 # Preserve worst-case numeric evidence metrics
                 for k, v in ev.items():
@@ -91,7 +99,7 @@ class _AlertAccumulator:
             first_seen=timestamp,
             last_seen=timestamp,
             occurrence_count=1,
-            frame_ids=[frame_id],
+            frame_ids=incoming_frames,
             evidence=ev,
         )
         self.alerts.append(alert)
@@ -104,8 +112,8 @@ def evaluate_rules(
 ) -> list[AlertEvent]:
     """Run all 5 deterministic security & safety rules over synchronized frames."""
     sorted_frames = sorted(frames, key=lambda f: f.timestamp)
-    restricted = {z.strip().lower() for z in policy.restricted_zones}
-    non_vehicle = {z.strip().lower() for z in policy.non_vehicle_zones} | restricted
+    restricted = {normalize_zone(z) for z in policy.restricted_zones}
+    non_vehicle = {normalize_zone(z) for z in policy.non_vehicle_zones} | restricted
     patterns = _compile_keyword_patterns(policy.high_risk_keywords)
 
     acc = _AlertAccumulator(cooldown_s=policy.alert_cooldown_s)
@@ -115,7 +123,7 @@ def evaluate_rules(
 
     for frame in sorted_frames:
         tel = frame.telemetry
-        zone = tel.zone.strip().lower() if tel else "unknown"
+        zone = normalize_zone(tel.zone) if tel else "unknown"
         is_restricted = zone in restricted
         is_non_vehicle = zone in non_vehicle
         is_after_hours = policy.is_after_hours(frame.timestamp)
@@ -146,9 +154,11 @@ def evaluate_rules(
                 },
             )
 
-        # RULE 1: Restricted-zone intrusion
+        # RULE 1: Restricted-zone intrusion (actors only; passive objects handled by RULE_3)
         if is_restricted and frame.entities:
             for ent in frame.entities:
+                if ent.entity_type not in _ACTOR_ENTITY_TYPES:
+                    continue
                 sev = _escalate_one(Severity.HIGH) if is_after_hours else Severity.HIGH
                 acc.record(
                     rule_id=RuleId.RESTRICTED_ZONE,
@@ -207,6 +217,7 @@ def evaluate_rules(
                         "frames_in_window": len(fids),
                         "after_hours": int(is_after_hours),
                     },
+                    extra_frame_ids=fids,
                 )
 
         # RULE 3: High-risk object class (weapon/unattended_bag always; vehicle only in non-vehicle/restricted zones)

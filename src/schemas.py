@@ -20,6 +20,12 @@ def _reject_non_finite(value: Optional[float]) -> Optional[float]:
     return value
 
 
+def normalize_zone(value: str) -> str:
+    """Canonicalize zone identifiers consistently across ingest, tracking, rules, and search."""
+    cleaned = value.strip().lower()
+    return cleaned or "unknown"
+
+
 class Severity(str, Enum):
     LOW = "low"
     MEDIUM = "medium"
@@ -69,6 +75,11 @@ class TelemetryRecord(BaseModel):
     def ensure_utc(cls, value: datetime) -> datetime:
         return _ensure_utc(value)
 
+    @field_validator("zone")
+    @classmethod
+    def canonicalize_zone(cls, value: str) -> str:
+        return normalize_zone(value)
+
     @field_validator("lat", "lon", "altitude_m")
     @classmethod
     def check_finite(cls, value: float) -> float:
@@ -95,6 +106,13 @@ class RawFrameDescription(BaseModel):
     @classmethod
     def ensure_utc(cls, value: datetime) -> datetime:
         return _ensure_utc(value)
+
+    @field_validator("zone")
+    @classmethod
+    def canonicalize_optional_zone(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        return normalize_zone(value)
 
     @field_validator("lat", "lon", "altitude_m")
     @classmethod

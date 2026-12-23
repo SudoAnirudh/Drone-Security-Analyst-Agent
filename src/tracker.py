@@ -4,7 +4,7 @@ from collections import defaultdict
 import re
 from typing import Iterable
 
-from src.schemas import EntityHint, EntityVisitRollup, FrameRecord, TrackedEntity
+from src.schemas import EntityHint, EntityVisitRollup, FrameRecord, TrackedEntity, normalize_zone
 
 _COLOR_WORDS = {
     "black",
@@ -80,6 +80,19 @@ def _jaccard(a: set[str], b: set[str]) -> float:
     return len(a & b) / len(union)
 
 
+_NEGATION_BEFORE_RE = re.compile(
+    r"(?:\b(?:no|zero|none|without|never)\b)[^.;:]{0,35}$"
+)
+
+
+def _is_negated(lower_text: str, match_start: int) -> bool:
+    """Conservative lookback negation check within the current clause."""
+    window = lower_text[max(0, match_start - 40) : match_start]
+    # Limit lookback to the current clause after punctuation boundaries
+    clause = re.split(r"[.;:]", window)[-1]
+    return bool(_NEGATION_BEFORE_RE.search(clause))
+
+
 def _infer_hints_from_description(description: str) -> list[EntityHint]:
     """Lightweight deterministic fallback when no structured entity hints are supplied."""
     lower = description.lower()
@@ -87,19 +100,34 @@ def _infer_hints_from_description(description: str) -> list[EntityHint]:
 
     color_hits = [w for w in _normalize_text(lower).split() if w in _COLOR_WORDS]
 
-    if re.search(r"\b(weapon|gun|rifle|pistol|firearm|knife)\b", lower):
+    weapon_match = re.search(r"\b(weapon|gun|rifle|pistol|firearm|knife)\b", lower)
+    if weapon_match and not _is_negated(lower, weapon_match.start()):
         hints.append(EntityHint(entity_type="weapon", label="weapon", attributes=color_hits[:2]))
-    if re.search(r"\b(unattended bag|abandoned bag|suspicious package|unattended backpack|bag|backpack)\b", lower):
-        label = "unattended bag" if "unattended" in lower or "abandoned" in lower or "suspicious" in lower else "bag"
+
+    bag_match = re.search(
+        r"\b(unattended bag|abandoned bag|suspicious package|unattended backpack|bag|backpack)\b",
+        lower,
+    )
+    if bag_match and not _is_negated(lower, bag_match.start()):
+        label = (
+            "unattended bag"
+            if "unattended" in lower or "abandoned" in lower or "suspicious" in lower
+            else "bag"
+        )
         hints.append(EntityHint(entity_type="bag", label=label, attributes=color_hits[:2]))
-    if re.search(r"\b(ford f150|f150|truck|van|suv|pickup|sedan|car|vehicle)\b", lower):
-        model_match = re.search(r"\b(ford f150|delivery van|truck|van|suv|pickup|sedan|car|vehicle)\b", lower)
-        base_label = model_match.group(1) if model_match else "vehicle"
+
+    vehicle_match = re.search(r"\b(ford f150|f150|delivery van|truck|van|suv|pickup|sedan|car|vehicle)\b", lower)
+    if vehicle_match and not _is_negated(lower, vehicle_match.start()):
+        base_label = vehicle_match.group(1)
         label = f"{color_hits[0]} {base_label}" if color_hits and color_hits[0] not in base_label else base_label
         hints.append(EntityHint(entity_type="vehicle", label=label, attributes=color_hits[:2]))
-    if re.search(r"\b(person|man|woman|individual|guard|intruder|driver|courier|worker|people)\b", lower):
-        label_match = re.search(r"\b(person|man|woman|individual|guard|intruder|driver|courier|worker)\b", lower)
-        base_label = label_match.group(1) if label_match else "person"
+
+    person_match = re.search(
+        r"\b(person|man|woman|individual|guard|intruder|driver|courier|worker|people)\b",
+        lower,
+    )
+    if person_match and not _is_negated(lower, person_match.start()):
+        base_label = person_match.group(1)
         hints.append(EntityHint(entity_type="person", label=base_label, attributes=color_hits[:2]))
 
     return hints
@@ -126,9 +154,11 @@ def track_entities(
     updated_frames: list[FrameRecord] = []
 
     for frame in sorted_frames:
-        zone = frame.telemetry.zone if frame.telemetry else "unknown"
-        raw_hints = hints_map.get(frame.frame_id)
-        hints = raw_hints if raw_hints else _infer_hints_from_description(frame.description)
+        zone = normalize_zone(frame.telemetry.zone) if frame.telemetry else "unknown"
+        if frame.frame_id in hints_map:
+            hints = hints_map[frame.frame_id]
+        else:
+            hints = _infer_hints_from_description(frame.description)
 
         frame_entities: list[TrackedEntity] = []
         used_track_ids_in_frame: set[str] = set()

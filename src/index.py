@@ -1,13 +1,14 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import datetime
 import json
 from pathlib import Path
 import re
 import sqlite3
-from typing import Iterable
+from typing import Iterable, Iterator
 
-from src.schemas import AlertEvent, FrameRecord, TrackedEntity
+from src.schemas import AlertEvent, FrameRecord, TrackedEntity, normalize_zone
 
 _STOPWORDS = {
     "a",
@@ -163,12 +164,22 @@ class DroneIndex:
         conn.row_factory = sqlite3.Row
         return conn
 
+    @contextmanager
+    def _connection(self) -> Iterator[sqlite3.Connection]:
+        """Manage transaction commit/rollback AND ensure connection close."""
+        conn = self._connect()
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
+
     def _init_schema(self) -> None:
-        with self._connect() as conn:
+        with self._connection() as conn:
             conn.executescript(_SCHEMA_SQL)
 
     def clear(self) -> None:
-        with self._connect() as conn:
+        with self._connection() as conn:
             conn.execute("DELETE FROM frames")
             conn.execute("DELETE FROM entities")
             conn.execute("DELETE FROM alerts")
@@ -179,7 +190,7 @@ class DroneIndex:
         entities: Iterable[TrackedEntity],
         alerts: Iterable[AlertEvent],
     ) -> None:
-        with self._connect() as conn:
+        with self._connection() as conn:
             conn.execute("DELETE FROM frames")
             conn.execute("DELETE FROM entities")
             conn.execute("DELETE FROM alerts")
@@ -200,7 +211,7 @@ class DroneIndex:
                         tel.lat if tel else None,
                         tel.lon if tel else None,
                         tel.altitude_m if tel else None,
-                        tel.zone if tel else "unknown",
+                        normalize_zone(tel.zone) if tel else "unknown",
                         frame.sync_status,
                         frame.sync_delta_s,
                         _flatten_entities(frame),
@@ -265,9 +276,9 @@ class DroneIndex:
         clauses: list[str] = []
         params: list[object] = []
 
-        if zone and zone.lower() != "all":
+        if zone and zone.strip().lower() != "all":
             clauses.append("f.zone = ?")
-            params.append(zone)
+            params.append(normalize_zone(zone))
         if start_time is not None:
             clauses.append("f.timestamp >= ?")
             params.append(start_time.isoformat())
@@ -276,7 +287,7 @@ class DroneIndex:
             params.append(end_time.isoformat())
 
         sanitized = sanitize_fts_query(query)
-        with self._connect() as conn:
+        with self._connection() as conn:
             if sanitized:
                 where_extra = (" AND " + " AND ".join(clauses)) if clauses else ""
                 sql = f"""
@@ -325,7 +336,7 @@ class DroneIndex:
         if not ids:
             return []
         placeholders = ",".join("?" for _ in ids)
-        with self._connect() as conn:
+        with self._connection() as conn:
             rows = conn.execute(
                 f"SELECT raw_json FROM frames WHERE frame_id IN ({placeholders}) ORDER BY timestamp ASC",
                 ids,
@@ -333,11 +344,11 @@ class DroneIndex:
         return [FrameRecord.model_validate_json(row["raw_json"]) for row in rows]
 
     def get_all_zones(self) -> list[str]:
-        with self._connect() as conn:
+        with self._connection() as conn:
             rows = conn.execute("SELECT DISTINCT zone FROM frames ORDER BY zone ASC").fetchall()
         return [str(row["zone"]) for row in rows]
 
     def count_frames(self) -> int:
-        with self._connect() as conn:
+        with self._connection() as conn:
             row = conn.execute("SELECT COUNT(*) AS cnt FROM frames").fetchone()
         return int(row["cnt"]) if row else 0

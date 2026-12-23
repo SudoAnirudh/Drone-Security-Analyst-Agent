@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import json
 from pathlib import Path
+
+import pytest
 
 from src.ingest import load_mission_file, load_mission_payload, synchronize_streams
 from src.schemas import EntityHint, RawFrameDescription, TelemetryRecord
-from src.tracker import build_visit_rollups, track_entities
+from src.tracker import _infer_hints_from_description, build_visit_rollups, track_entities
 
 SAMPLE_PATH = Path(__file__).parent.parent / "data" / "sample_mission.json"
 
@@ -87,3 +90,113 @@ def test_sample_mission_blue_f150_repeat_visit_rollup() -> None:
     assert f150.visit_count == 2
     assert len(f150.track_ids) == 2
     assert f150.total_frames == 4
+
+
+def test_duplicate_frame_id_rejected_across_formats() -> None:
+    json_list = json.dumps(
+        [
+            {"frame_id": "DUP1", "timestamp": "2026-12-23T10:00:00Z", "description": "First"},
+            {"frame_id": "DUP1", "timestamp": "2026-12-23T10:00:05Z", "description": "Second"},
+        ]
+    )
+    with pytest.raises(ValueError, match="DUP1"):
+        load_mission_payload(json_list)
+
+    jsonl = "\n".join(
+        [
+            '{"frame_id":"J1","timestamp":"2026-12-23T10:00:00Z","description":"One"}',
+            '{"frame_id":"J1","timestamp":"2026-12-23T10:00:05Z","description":"Two"}',
+        ]
+    )
+    with pytest.raises(ValueError, match="J1"):
+        load_mission_payload(jsonl)
+
+    wrapped = json.dumps(
+        {
+            "frames": [
+                {"frame_id": "W9", "timestamp": "2026-12-23T10:00:00Z", "description": "One"},
+                {"frame_id": "W9", "timestamp": "2026-12-23T10:00:02Z", "description": "Two"},
+            ],
+            "telemetry": [],
+        }
+    )
+    with pytest.raises(ValueError, match="W9"):
+        load_mission_payload(wrapped)
+
+
+def test_explicit_empty_entities_skips_fallback_inference() -> None:
+    payload = json.dumps(
+        [
+            {
+                "frame_id": "E1",
+                "timestamp": "2026-12-23T10:00:00Z",
+                "description": "Person walking near vehicle.",
+                "lat": 18.52,
+                "lon": 73.85,
+                "altitude_m": 25.0,
+                "zone": "courtyard",
+                "entities": [],
+            },
+            {
+                "frame_id": "E2",
+                "timestamp": "2026-12-23T10:00:05Z",
+                "description": "Person walking near gate.",
+                "lat": 18.52,
+                "lon": 73.85,
+                "altitude_m": 25.0,
+                "zone": "courtyard",
+            },
+        ]
+    )
+    frames, hints = load_mission_payload(payload)
+    assert "E1" in hints
+    assert hints["E1"] == []
+    assert "E2" not in hints
+
+    tracked, tracks = track_entities(frames, hints_by_frame=hints)
+    by_id = {f.frame_id: f for f in tracked}
+    assert by_id["E1"].entities == []
+    assert len(by_id["E2"].entities) == 1
+    assert by_id["E2"].entities[0].entity_type == "person"
+    assert len(tracks) == 1
+
+
+def test_negation_handling_in_description_inference() -> None:
+    assert _infer_hints_from_description("No person detected.") == []
+    assert _infer_hints_from_description("No vehicle present.") == []
+    assert _infer_hints_from_description("No person or vehicle detected.") == []
+
+    # Mixed positive + negated clauses
+    mixed = _infer_hints_from_description("Person with no weapon.")
+    assert [h.entity_type for h in mixed] == ["person"]
+
+    clause_split = _infer_hints_from_description("No owner nearby; unattended bag resting beside bench.")
+    assert [h.entity_type for h in clause_split] == ["bag"]
+
+
+def test_zone_normalization_in_schemas() -> None:
+    tel = TelemetryRecord(
+        timestamp=datetime(2026, 12, 23, 10, 0, 0, tzinfo=timezone.utc),
+        lat=18.52,
+        lon=73.85,
+        altitude_m=25.0,
+        zone="  Main_Gate  ",
+    )
+    assert tel.zone == "main_gate"
+
+    blank_tel = TelemetryRecord(
+        timestamp=datetime(2026, 12, 23, 10, 0, 0, tzinfo=timezone.utc),
+        lat=18.52,
+        lon=73.85,
+        altitude_m=25.0,
+        zone="   ",
+    )
+    assert blank_tel.zone == "unknown"
+
+    raw = RawFrameDescription(
+        frame_id="Z1",
+        timestamp=datetime(2026, 12, 23, 10, 0, 0, tzinfo=timezone.utc),
+        description="Test",
+        zone="  Restricted_Alpha ",
+    )
+    assert raw.zone == "restricted_alpha"
